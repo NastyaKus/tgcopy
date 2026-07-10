@@ -3,7 +3,8 @@ import {
   IconSearch, IconDots, IconCamera, IconChevron, IconProfile,
   IconChat, IconLock, IconBell, IconData, IconFolder, IconDevices,
 } from '../components/Icons.jsx'
-import { me, settingsGroups } from '../data/mock.js'
+import { settingsGroups, initialsOf } from '../data/mock.js'
+import { useAuth } from '../context/AuthContext.jsx'
 import './SettingsScreen.css'
 
 const groupIcons = {
@@ -17,6 +18,10 @@ const groupIcons = {
 }
 
 export default function SettingsScreen() {
+  const { profile, signOut } = useAuth()
+  const name = profile?.display_name ?? '—'
+  const username = profile?.username ? `@${profile.username}` : ''
+
   return (
     <div className="screen">
       <div className="screen-header settings-header">
@@ -28,24 +33,29 @@ export default function SettingsScreen() {
 
       <div className="settings-hero">
         <div className="settings-avatar-wrap">
-          <Avatar color={me.avatarColor} initials={me.initials} size={96} />
+          <Avatar
+            color={profile?.avatar_color ?? 'var(--accent)'}
+            initials={initialsOf(name)}
+            size={96}
+          />
           <span className="avatar-camera"><IconCamera size={18} /></span>
         </div>
-        <div className="settings-name">{me.name}</div>
-        <div className="settings-sub">{me.phone} · {me.username}</div>
+        <div className="settings-name">{name}</div>
+        <div className="settings-sub">{username}</div>
       </div>
 
       <div className="settings-card">
         <div className="settings-card-title">Аккаунты</div>
         <button className="account-row">
-          <span className="account-av">Я</span>
-          <span className="account-name">Я</span>
-          <span className="account-badge">1</span>
+          <span className="account-av" style={{ background: profile?.avatar_color ?? 'var(--av-red)' }}>
+            {initialsOf(name)}
+          </span>
+          <span className="account-name">{name}</span>
           <IconChevron size={20} className="chev" />
         </button>
       </div>
 
-      <div className="settings-card screen-pad-bottom">
+      <div className="settings-card">
         {settingsGroups.map((g) => {
           const Icon = groupIcons[g.icon]
           return (
@@ -60,6 +70,14 @@ export default function SettingsScreen() {
             </button>
           )
         })}
+      </div>
+
+      <div className="settings-card screen-pad-bottom">
+        <button className="settings-row logout-row" onClick={signOut}>
+          <span className="settings-text">
+            <span className="settings-title logout-text">Выйти</span>
+          </span>
+        </button>
       </div>
     </div>
   )

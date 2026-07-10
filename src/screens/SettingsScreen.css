@@ -118,3 +118,6 @@
 }
 .settings-title { font-size: 16px; font-weight: 500; }
 .settings-subtitle { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+
+.logout-row { padding: 14px 16px; }
+.logout-text { color: #ff8f7a; }

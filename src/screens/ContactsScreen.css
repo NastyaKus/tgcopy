@@ -45,7 +45,10 @@
   align-items: center;
   gap: 14px;
   padding: 7px 14px;
+  width: 100%;
+  text-align: left;
 }
+.contact-row:active { background: var(--panel); }
 .contact-body {
   flex: 1;
   min-width: 0;

@@ -60,6 +60,14 @@
 }
 .messages::-webkit-scrollbar { width: 0; }
 
+.conv-empty {
+  margin: auto;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
 .msg { display: flex; }
 .msg.in { justify-content: flex-start; }
 .msg.out { justify-content: flex-end; }
@@ -109,11 +117,16 @@
   border-top: 1px solid var(--divider);
 }
 .comp-icon { color: var(--text-muted); display: flex; }
-.comp-placeholder {
+.comp-input {
   flex: 1;
-  color: var(--text-muted);
+  min-width: 0;
+  background: none;
+  border: none;
+  outline: none;
+  color: var(--text);
   font-size: 16px;
 }
+.comp-input::placeholder { color: var(--text-muted); }
 .comp-camera {
   width: 42px;
   height: 42px;

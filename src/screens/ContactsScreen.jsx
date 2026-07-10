@@ -1,12 +1,34 @@
+import { useState, useEffect } from 'react'
 import Avatar from '../components/Avatar.jsx'
 import SearchBar from '../components/SearchBar.jsx'
 import { IconSort, IconPlus, IconInvite, IconPhone } from '../components/Icons.jsx'
-import { contacts, contactActions } from '../data/mock.js'
+import { initialsOf, lastSeenText } from '../data/mock.js'
+import { getProfiles } from '../lib/api.js'
+import { useAuth } from '../context/AuthContext.jsx'
 import './ContactsScreen.css'
 
-const actionIcons = { invite: IconInvite, phone: IconPhone }
+const actions = [
+  { id: 'invite', label: 'Пригласить друзей', color: 'var(--av-blue)', Icon: IconInvite },
+  { id: 'calls', label: 'Недавние звонки', color: 'var(--av-green)', Icon: IconPhone },
+]
 
-export default function ContactsScreen() {
+// «в сети», если заходил в последние 2 минуты
+const isOnline = (iso) => iso && Date.now() - new Date(iso).getTime() < 2 * 60 * 1000
+
+export default function ContactsScreen({ onOpenChat }) {
+  const { session } = useAuth()
+  const myId = session?.user?.id
+  const [people, setPeople] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    if (!myId) return
+    getProfiles(myId)
+      .then(setPeople)
+      .catch(console.error)
+      .finally(() => setLoading(false))
+  }, [myId])
+
   return (
     <>
       <div className="screen">
@@ -20,30 +42,41 @@ export default function ContactsScreen() {
         <SearchBar placeholder="Поиск контактов" />
 
         <div className="contacts-card">
-          {contactActions.map((a) => {
-            const Icon = actionIcons[a.icon]
-            return (
-              <button key={a.id} className="contact-action">
-                <span className="ca-icon" style={{ background: a.color }}>
-                  <Icon size={22} />
-                </span>
-                <span className="ca-label">{a.label}</span>
-              </button>
-            )
-          })}
+          {actions.map((a) => (
+            <button key={a.id} className="contact-action">
+              <span className="ca-icon" style={{ background: a.color }}>
+                <a.Icon size={22} />
+              </span>
+              <span className="ca-label">{a.label}</span>
+            </button>
+          ))}
         </div>
 
         <div className="contacts-section screen-pad-bottom">
-          <div className="section-title">Сортировка по времени захода</div>
-          {contacts.map((c) => (
-            <div key={c.id} className="contact-row">
-              <Avatar color={c.color} initials={c.initials} size={48} />
-              <div className="contact-body">
-                <div className="contact-name">{c.name}</div>
-                <div className={`contact-status ${c.online ? 'online' : ''}`}>{c.status}</div>
-              </div>
+          <div className="section-title">Сортировка по имени</div>
+          {loading ? (
+            <div className="list-empty"><span className="le-sub">Загрузка…</span></div>
+          ) : people.length === 0 ? (
+            <div className="list-empty">
+              <span className="le-title">Пока никого нет</span>
+              <span className="le-sub">Зарегистрируйте второй аккаунт, чтобы начать переписку</span>
             </div>
-          ))}
+          ) : (
+            people.map((c) => {
+              const online = isOnline(c.last_seen)
+              return (
+                <button key={c.id} className="contact-row" onClick={() => onOpenChat(c)}>
+                  <Avatar color={c.avatar_color} initials={initialsOf(c.display_name)} size={48} />
+                  <div className="contact-body">
+                    <div className="contact-name">{c.display_name}</div>
+                    <div className={`contact-status ${online ? 'online' : ''}`}>
+                      {online ? 'в сети' : lastSeenText(c.last_seen)}
+                    </div>
+                  </div>
+                </button>
+              )
+            })
+          )}
         </div>
       </div>
 

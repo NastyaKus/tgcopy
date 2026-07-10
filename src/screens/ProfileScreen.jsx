@@ -1,13 +1,18 @@
 import { useState } from 'react'
 import Avatar from '../components/Avatar.jsx'
-import { IconDots, IconCamera, IconEdit, IconSettings, IconChevron } from '../components/Icons.jsx'
-import { me } from '../data/mock.js'
+import { IconDots, IconCamera, IconEdit, IconSettings } from '../components/Icons.jsx'
+import { initialsOf } from '../data/mock.js'
+import { useAuth } from '../context/AuthContext.jsx'
 import './ProfileScreen.css'
 
 const tabs = ['Публикации', 'Архив публикаций', 'Подарки']
 
 export default function ProfileScreen() {
+  const { profile } = useAuth()
   const [tab, setTab] = useState(0)
+
+  const name = profile?.display_name ?? '—'
+  const username = profile?.username ? `@${profile.username}` : ''
 
   return (
     <div className="screen profile-screen">
@@ -17,10 +22,12 @@ export default function ProfileScreen() {
           <button className="hero-icon" aria-label="Меню"><IconDots size={22} /></button>
         </div>
 
-        <Avatar color={me.avatarColor} initials={me.initials} size={110} />
-        <div className="profile-name">
-          {me.name} <span className="profile-heart">я ❤</span>
-        </div>
+        <Avatar
+          color={profile?.avatar_color ?? 'var(--accent)'}
+          initials={initialsOf(name)}
+          size={110}
+        />
+        <div className="profile-name">{name}</div>
         <div className="profile-online">
           <span className="online-badge">1</span> в сети
         </div>
@@ -39,24 +46,16 @@ export default function ProfileScreen() {
             <span>Настройки</span>
           </button>
         </div>
-
-        <div className="profile-music">
-          ♫ <b>Yakui The Maid</b> — Side Effects of Mushroom Tea <IconChevron size={16} />
-        </div>
       </div>
 
       <div className="profile-info">
         <div className="info-item">
-          <div className="info-value">{me.phone}</div>
-          <div className="info-label">Телефон</div>
-        </div>
-        <div className="info-item">
-          <div className="info-value">{me.username}</div>
+          <div className="info-value">{username || '—'}</div>
           <div className="info-label">Имя пользователя</div>
         </div>
         <div className="info-item">
-          <div className="info-value">{me.birthday}</div>
-          <div className="info-label">День рождения</div>
+          <div className="info-value">{profile?.bio || 'Расскажите о себе'}</div>
+          <div className="info-label">О себе</div>
         </div>
       </div>
 
