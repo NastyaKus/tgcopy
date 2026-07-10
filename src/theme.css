@@ -17,6 +17,8 @@
   --text-muted: #7d8b98;
   --divider: rgba(255, 255, 255, 0.06);
 
+  --chat-bg: #0b0f13;
+  --outer-bg: #05070a;
   --badge-mute: #46525d;
 
   --nav-h: 62px;
@@ -44,6 +46,36 @@
   --av-teal: #35c2c2;
 }
 
+/* ── Светлая тема ── */
+:root[data-theme="light"] {
+  --bg: #ffffff;
+  --bg-elevated: #ffffff;
+  --panel: #f1f3f5;
+  --panel-2: #e7ebef;
+  --bubble-in: #ffffff;
+  --bubble-out: #f59e0b;
+  --bubble-out-text: #1a1206;
+
+  --accent: #e8890c;
+  --accent-2: #ff7a1a;
+  --accent-soft: rgba(232, 137, 12, 0.14);
+
+  --text: #0b1013;
+  --text-secondary: #3a4750;
+  --text-muted: #8696a0;
+  --divider: rgba(0, 0, 0, 0.08);
+
+  --chat-bg: #eae6de;
+  --outer-bg: #c9ccd1;
+  --badge-mute: #b8c2cc;
+
+  --shadow-1: 0 1px 4px rgba(0, 0, 0, 0.08);
+  --shadow-2: 0 10px 30px rgba(0, 0, 0, 0.18);
+}
+:root[data-theme="light"] .msg.in .bubble { box-shadow: 0 1px 2px rgba(0,0,0,0.12); }
+:root[data-theme="light"] .day-sep span { background: rgba(255,255,255,0.85); color: #55606a; }
+:root[data-theme="light"] body { background: var(--outer-bg); }
+
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
@@ -58,9 +90,10 @@ html, body {
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, "Noto Sans", sans-serif;
-  background: #000;
+  background: var(--outer-bg);
   color: var(--text);
   overflow: hidden;
+  transition: background var(--dur) var(--ease);
 }
 
 #root {
@@ -131,7 +164,7 @@ button {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  background: #0b0f13;
+  background: var(--chat-bg);
 }
 .desktop-overlay {
   position: absolute;

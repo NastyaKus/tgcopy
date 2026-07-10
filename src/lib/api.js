@@ -108,6 +108,22 @@ export async function getConversations(myId) {
     .sort((a, b) => new Date(b.last.created_at) - new Date(a.last.created_at))
 }
 
+export async function addMember(convId, userId) {
+  const { error } = await supabase
+    .from('conversation_members')
+    .insert({ conversation_id: convId, user_id: userId, role: 'member' })
+  if (error) throw error
+}
+
+export async function leaveConversation(convId, userId) {
+  const { error } = await supabase
+    .from('conversation_members')
+    .delete()
+    .eq('conversation_id', convId)
+    .eq('user_id', userId)
+  if (error) throw error
+}
+
 export async function getConversationMeta(myId, convId) {
   const { data: c, error } = await supabase
     .from('conversations')

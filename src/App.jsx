@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { AuthProvider, useAuth } from './context/AuthContext.jsx'
+import { ThemeProvider } from './context/ThemeContext.jsx'
 import { ToastProvider } from './components/Toast.jsx'
 import { useIsDesktop } from './hooks/useMediaQuery.js'
 import BottomNav from './components/BottomNav.jsx'
@@ -12,6 +13,7 @@ import SettingsScreen from './screens/SettingsScreen.jsx'
 import ProfileScreen from './screens/ProfileScreen.jsx'
 import NewGroupScreen from './screens/NewGroupScreen.jsx'
 import EditProfileScreen from './screens/EditProfileScreen.jsx'
+import ChatSettingsScreen from './screens/ChatSettingsScreen.jsx'
 import './App.css'
 
 function Splash() {
@@ -32,7 +34,7 @@ function MainApp() {
     if (t === 'contacts')
       return <ContactsScreen onOpenChat={setOpenChat} onNewGroup={() => setOverlay('new-group')} />
     if (t === 'settings')
-      return <SettingsScreen onEditProfile={() => setOverlay('edit-profile')} />
+      return <SettingsScreen onEditProfile={() => setOverlay('edit-profile')} onChatSettings={() => setOverlay('chat-settings')} />
     if (t === 'profile')
       return <ProfileScreen onEditProfile={() => setOverlay('edit-profile')} onGoSettings={() => setTab('settings')} />
     return null
@@ -43,6 +45,8 @@ function MainApp() {
       return <NewGroupScreen onBack={() => setOverlay(null)} onCreated={(conv) => { setOverlay(null); setOpenChat(conv) }} />
     if (overlay === 'edit-profile')
       return <EditProfileScreen onBack={() => setOverlay(null)} />
+    if (overlay === 'chat-settings')
+      return <ChatSettingsScreen onBack={() => setOverlay(null)} />
     return null
   }
 
@@ -90,10 +94,12 @@ function Gate() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <ToastProvider>
-        <Gate />
-      </ToastProvider>
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <ToastProvider>
+          <Gate />
+        </ToastProvider>
+      </AuthProvider>
+    </ThemeProvider>
   )
 }

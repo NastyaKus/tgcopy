@@ -4,6 +4,7 @@ import MessageBubble from '../components/MessageBubble.jsx'
 import MessageMenu from '../components/MessageMenu.jsx'
 import ImageViewer from '../components/ImageViewer.jsx'
 import TypingDots from '../components/TypingDots.jsx'
+import ChatInfoScreen from './ChatInfoScreen.jsx'
 import {
   IconBack, IconPhone, IconDots, IconSmile, IconPaperclip,
   IconCamera, IconSend, IconClose, IconReply, IconPencil, IconPin, IconImage, IconFile, IconMic,
@@ -12,7 +13,7 @@ import { initialsOf, lastSeenText, timeOf } from '../data/mock.js'
 import {
   getConversationMeta, getMessages, sendMessage, editMessage, deleteMessage,
   pinMessage, toggleReaction, markRead, uploadAttachment, getMessage,
-  subscribeConversation, typingChannel,
+  subscribeConversation, typingChannel, getConversations,
 } from '../lib/api.js'
 import { supabase } from '../lib/supabase.js'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -52,6 +53,9 @@ export default function ChatScreen({ conversation, onBack, embedded }) {
   const [recording, setRecording] = useState(false)
   const [showEmoji, setShowEmoji] = useState(false)
   const [showAttach, setShowAttach] = useState(false)
+  const [showInfo, setShowInfo] = useState(false)
+  const [forwarding, setForwarding] = useState(null)
+  const [fwdTargets, setFwdTargets] = useState([])
 
   const scrollRef = useRef(null)
   const fileRef = useRef(null)
@@ -248,7 +252,23 @@ export default function ChatScreen({ conversation, onBack, embedded }) {
       setPinned(m)
       try { await pinMessage(convId, m.id) } catch (e) { console.error(e) }
     }
-    if (action === 'forward') alert('Пересылка — в следующей волне')
+    if (action === 'forward') {
+      setForwarding(m)
+      try { setFwdTargets(await getConversations(myId)) } catch (e) { console.error(e) }
+    }
+  }
+
+  const doForward = async (targetId) => {
+    const m = forwarding
+    setForwarding(null)
+    try {
+      await sendMessage(targetId, myId, {
+        content: m.content, type: m.type,
+        attachment_url: m.attachment_url, attachment_meta: m.attachment_meta,
+      })
+      toast('Переслано')
+      if (targetId === convId) { const msgs = await getMessages(convId); setMessages(decorate(msgs)); scrollToBottom() }
+    } catch (e) { console.error(e); toast('Не удалось переслать') }
   }
 
   const onReactToggle = async (m, emoji, mine) => {
@@ -272,16 +292,18 @@ export default function ChatScreen({ conversation, onBack, embedded }) {
     <div className="chat-screen">
       <header className="conv-header">
         {!embedded && <button className="conv-back" onClick={onBack} aria-label="Назад"><IconBack size={26} /></button>}
-        <Avatar color={meta.avatarColor} avatarUrl={meta.avatarUrl} initials={initialsOf(meta.title)} size={40} />
-        <div className="conv-title">
-          <div className="conv-name">{meta.title}</div>
-          <div className={`conv-status ${typingName || online ? 'accent' : ''}`}>
-            {typingName ? <>печатает<TypingDots inline /></> : headerStatus}
+        <button className="conv-headmain" onClick={() => setShowInfo(true)}>
+          <Avatar color={meta.avatarColor} avatarUrl={meta.avatarUrl} initials={initialsOf(meta.title)} size={40} />
+          <div className="conv-title">
+            <div className="conv-name">{meta.title}</div>
+            <div className={`conv-status ${typingName || online ? 'accent' : ''}`}>
+              {typingName ? <>печатает<TypingDots inline /></> : headerStatus}
+            </div>
           </div>
-        </div>
+        </button>
         <div className="conv-actions">
           <button aria-label="Звонок" onClick={() => toast('Звонки — в следующей волне')}><IconPhone size={22} /></button>
-          <button aria-label="Меню" onClick={() => toast('Меню чата — скоро')}><IconDots size={22} /></button>
+          <button aria-label="Информация" onClick={() => setShowInfo(true)}><IconDots size={22} /></button>
         </div>
       </header>
 
@@ -397,6 +419,36 @@ export default function ChatScreen({ conversation, onBack, embedded }) {
         />
       )}
       {viewImage && <ImageViewer url={viewImage} onClose={() => setViewImage(null)} />}
+      {showInfo && (
+        <ChatInfoScreen
+          meta={meta}
+          onClose={() => setShowInfo(false)}
+          onMetaChange={setMeta}
+          onLeft={() => { setShowInfo(false); onBack?.() }}
+        />
+      )}
+      {forwarding && (
+        <div className="picker-overlay" onClick={() => setForwarding(null)}>
+          <div className="picker-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="picker-head">
+              <span>Переслать в…</span>
+              <button onClick={() => setForwarding(null)} aria-label="Закрыть"><IconClose size={20} /></button>
+            </div>
+            <div className="picker-list">
+              {fwdTargets.length === 0 && <div className="picker-empty">Нет доступных чатов</div>}
+              {fwdTargets.map((c) => (
+                <button key={c.id} className="picker-row" onClick={() => doForward(c.id)}>
+                  <Avatar color={c.avatarColor} avatarUrl={c.avatarUrl} initials={initialsOf(c.title)} size={42} />
+                  <div className="member-body">
+                    <div className="member-name">{c.title}</div>
+                    <div className="member-status">{c.type === 'group' ? 'группа' : 'личный чат'}</div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

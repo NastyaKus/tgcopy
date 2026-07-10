@@ -7,7 +7,7 @@
   background:
     radial-gradient(circle at 20% 15%, rgba(245, 158, 11, 0.05), transparent 40%),
     radial-gradient(circle at 85% 70%, rgba(255, 122, 26, 0.05), transparent 40%),
-    #0b0f13;
+    var(--chat-bg);
 }
 
 .conv-header {
@@ -20,6 +20,16 @@
   border-bottom: 1px solid var(--divider);
 }
 .conv-back { color: var(--text); display: flex; }
+.conv-headmain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  color: inherit;
+}
+.conv-headmain:active { transform: none; }
 .conv-title { flex: 1; min-width: 0; }
 .conv-name { font-size: 17px; font-weight: 600; }
 .conv-status { font-size: 13px; color: var(--text-muted); }

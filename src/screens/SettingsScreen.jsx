@@ -18,7 +18,7 @@ const groupIcons = {
   devices: IconDevices,
 }
 
-export default function SettingsScreen({ onEditProfile }) {
+export default function SettingsScreen({ onEditProfile, onChatSettings }) {
   const { profile, signOut } = useAuth()
   const toast = useToast()
   const name = profile?.display_name ?? '—'
@@ -60,7 +60,10 @@ export default function SettingsScreen({ onEditProfile }) {
         {settingsGroups.map((g) => {
           const Icon = groupIcons[g.icon]
           return (
-            <button key={g.id} className="settings-row" onClick={g.id === 'account' ? onEditProfile : () => toast(`«${g.title}» — в следующей волне`)}>
+            <button key={g.id} className="settings-row" onClick={
+              g.id === 'account' ? onEditProfile
+                : g.id === 'chats' ? onChatSettings
+                : () => toast(`«${g.title}» — в следующей волне`)}>
               <span className="settings-icon" style={{ background: g.color }}>
                 <Icon size={20} />
               </span>
