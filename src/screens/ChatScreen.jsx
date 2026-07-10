@@ -21,6 +21,7 @@ import { useToast } from '../components/Toast.jsx'
 import './ChatScreen.css'
 
 const EMOJI = ['😀','😂','😍','😊','😉','😎','🤔','😴','😭','😡','👍','👎','🙏','🔥','❤️','💯','🎉','👀','🥰','😅','🤣','😘','😱','🤯','✅','❌','⚡','🌟','💪','🙌']
+const STICKERS = ['🔥','❤️','😂','👍','🎉','🥳','😎','🤩','😭','🙈','💩','🐱','🐶','🦄','🍕','☕','🚀','🌈','⚡','💥','🎂','🌚','👻','🤡']
 
 const isOnline = (iso) => iso && Date.now() - new Date(iso).getTime() < 90 * 1000
 
@@ -52,10 +53,12 @@ export default function ChatScreen({ conversation, onBack, embedded }) {
   const [pinned, setPinned] = useState(null)
   const [recording, setRecording] = useState(false)
   const [showEmoji, setShowEmoji] = useState(false)
+  const [pickerTab, setPickerTab] = useState('emoji')
   const [showAttach, setShowAttach] = useState(false)
   const [showInfo, setShowInfo] = useState(false)
   const [forwarding, setForwarding] = useState(null)
   const [fwdTargets, setFwdTargets] = useState([])
+  const [showScrollDown, setShowScrollDown] = useState(false)
 
   const scrollRef = useRef(null)
   const fileRef = useRef(null)
@@ -279,6 +282,20 @@ export default function ChatScreen({ conversation, onBack, embedded }) {
     } catch (e) { console.error(e) }
   }
 
+  const jumpTo = (id) => {
+    const el = document.getElementById(`msg-${id}`)
+    if (!el) return
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    el.classList.add('flash')
+    setTimeout(() => el.classList.remove('flash'), 1200)
+  }
+
+  const onScroll = () => {
+    const el = scrollRef.current
+    if (!el) return
+    setShowScrollDown(el.scrollHeight - el.scrollTop - el.clientHeight > 300)
+  }
+
   const online = meta.type === 'dm' && isOnline(meta.partner?.last_seen)
   const headerStatus = typingName
     ? 'печатает…'
@@ -320,7 +337,7 @@ export default function ChatScreen({ conversation, onBack, embedded }) {
         </div>
       )}
 
-      <div className="messages" ref={scrollRef}>
+      <div className="messages" ref={scrollRef} onScroll={onScroll}>
         {loading ? (
           <div className="conv-empty">Загрузка…</div>
         ) : messages.length === 0 ? (
@@ -342,12 +359,20 @@ export default function ChatScreen({ conversation, onBack, embedded }) {
                   onOpenImage={setViewImage}
                   onContext={(msg) => setMenuFor(msg)}
                   onReactToggle={onReactToggle}
+                  onReply={(msg) => { setReply(msg); setEditing(null) }}
+                  onJump={jumpTo}
                 />
               </div>
             )
           })
         )}
       </div>
+
+      {showScrollDown && (
+        <button className="scroll-down" onClick={scrollToBottom} aria-label="Вниз">
+          <IconBack size={22} />
+        </button>
+      )}
 
       {(reply || editing) && (
         <div className="composer-context">
@@ -377,13 +402,30 @@ export default function ChatScreen({ conversation, onBack, embedded }) {
       )}
 
       {showEmoji && (
-        <div className="emoji-picker">
-          {EMOJI.map((e) => (
-            <button key={e} type="button" className="emoji-cell"
-              onClick={() => { setText((t) => t + e); broadcastTyping() }}>
-              {e}
-            </button>
-          ))}
+        <div className="picker-panel">
+          <div className="picker-tabs">
+            <button type="button" className={pickerTab === 'emoji' ? 'active' : ''} onClick={() => setPickerTab('emoji')}>Эмодзи</button>
+            <button type="button" className={pickerTab === 'stickers' ? 'active' : ''} onClick={() => setPickerTab('stickers')}>Стикеры</button>
+          </div>
+          {pickerTab === 'emoji' ? (
+            <div className="emoji-picker">
+              {EMOJI.map((e) => (
+                <button key={e} type="button" className="emoji-cell"
+                  onClick={() => { setText((t) => t + e); broadcastTyping() }}>
+                  {e}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="sticker-grid">
+              {STICKERS.map((e) => (
+                <button key={e} type="button" className="sticker-cell"
+                  onClick={() => { setShowEmoji(false); doSend({ content: e, type: 'text' }) }}>
+                  {e}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

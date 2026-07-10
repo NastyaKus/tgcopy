@@ -33,6 +33,23 @@ export function lastSeenText(iso) {
   return `был(а) ${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')}`
 }
 
+// Сообщение — только эмодзи (до 3) → показываем крупно без пузыря
+export function isJumbo(content) {
+  if (!content) return false
+  const t = content.trim()
+  if (!t) return false
+  if (/[0-9A-Za-zА-Яа-яЁё]/.test(t)) return false
+  if (!/\p{Extended_Pictographic}/u.test(t)) return false
+  let count
+  try {
+    const seg = new Intl.Segmenter('ru', { granularity: 'grapheme' })
+    count = [...seg.segment(t)].filter((s) => s.segment.trim()).length
+  } catch {
+    count = [...t].length
+  }
+  return count <= 3
+}
+
 // Время сообщения ЧЧ:ММ
 export function timeOf(iso) {
   const d = new Date(iso)
