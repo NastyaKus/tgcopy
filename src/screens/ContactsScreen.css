@@ -1,0 +1,57 @@
+.contacts-card {
+  margin: 0 12px 16px;
+  background: var(--panel);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.contact-action {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 12px 16px;
+  text-align: left;
+}
+.contact-action:not(:last-child) {
+  border-bottom: 1px solid var(--divider);
+}
+.contact-action:active { background: var(--panel-2); }
+
+.ca-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  flex: none;
+}
+.ca-label { font-size: 16px; font-weight: 500; }
+
+.contacts-section {
+  padding: 0 4px;
+}
+.section-title {
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
+  padding: 4px 16px 10px;
+}
+
+.contact-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 7px 14px;
+}
+.contact-body {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 1px solid var(--divider);
+  padding-bottom: 8px;
+}
+.contact-name { font-size: 16px; font-weight: 600; }
+.contact-status { font-size: 14px; color: var(--text-muted); margin-top: 2px; }
+.contact-status.online { color: var(--accent); }
