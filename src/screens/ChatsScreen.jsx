@@ -4,6 +4,7 @@ import { IconSearch, IconDots, IconEdit, IconDoubleCheck, IconCheck } from '../c
 import { folders, initialsOf, timeOf } from '../data/mock.js'
 import { getConversations, subscribeMyMessages, searchMessages } from '../lib/api.js'
 import { useAuth } from '../context/AuthContext.jsx'
+import { useToast } from '../components/Toast.jsx'
 import './ChatsScreen.css'
 
 function previewText(m, myId) {
@@ -16,8 +17,9 @@ function previewText(m, myId) {
   return prefix + (m.content || '')
 }
 
-export default function ChatsScreen({ onOpenChat }) {
+export default function ChatsScreen({ onOpenChat, onNewChat }) {
   const { session } = useAuth()
+  const toast = useToast()
   const myId = session?.user?.id
   const [folder, setFolder] = useState(0)
   const [convos, setConvos] = useState([])
@@ -49,10 +51,16 @@ export default function ChatsScreen({ onOpenChat }) {
   }, [query, myId])
 
   const filtered = useMemo(() => {
-    if (!query.trim()) return convos
-    const q = query.toLowerCase()
-    return convos.filter((c) => c.title.toLowerCase().includes(q))
-  }, [convos, query])
+    let list = convos
+    if (folder === 1) list = list.filter((c) => c.type === 'dm')
+    else if (folder === 2) list = list.filter((c) => c.type === 'group')
+    else if (folder === 3) list = list.filter((c) => c.unread > 0)
+    if (query.trim()) {
+      const q = query.toLowerCase()
+      list = list.filter((c) => c.title.toLowerCase().includes(q))
+    }
+    return list
+  }, [convos, query, folder])
 
   return (
     <>
@@ -60,7 +68,7 @@ export default function ChatsScreen({ onOpenChat }) {
         <div className="screen-header">
           <h1>ebagram</h1>
           <div className="header-actions">
-            <button aria-label="Меню"><IconDots size={24} /></button>
+            <button aria-label="Меню" onClick={() => toast('Меню — в следующей волне')}><IconDots size={24} /></button>
           </div>
         </div>
 
@@ -140,7 +148,7 @@ export default function ChatsScreen({ onOpenChat }) {
         )}
       </div>
 
-      <button className="fab" aria-label="Новый чат"><IconEdit size={26} /></button>
+      <button className="fab" aria-label="Новый чат" onClick={onNewChat}><IconEdit size={26} /></button>
     </>
   )
 }

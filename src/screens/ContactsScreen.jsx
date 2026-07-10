@@ -4,12 +4,14 @@ import { IconSearch, IconSort, IconPlus, IconUsers, IconPhone } from '../compone
 import { initialsOf, lastSeenText } from '../data/mock.js'
 import { getProfiles, getOrCreateDm } from '../lib/api.js'
 import { useAuth } from '../context/AuthContext.jsx'
+import { useToast } from '../components/Toast.jsx'
 import './ContactsScreen.css'
 
 const isOnline = (iso) => iso && Date.now() - new Date(iso).getTime() < 90 * 1000
 
 export default function ContactsScreen({ onOpenChat, onNewGroup }) {
   const { session } = useAuth()
+  const toast = useToast()
   const myId = session?.user?.id
   const [people, setPeople] = useState([])
   const [loading, setLoading] = useState(true)
@@ -44,7 +46,7 @@ export default function ContactsScreen({ onOpenChat, onNewGroup }) {
         <div className="screen-header">
           <h1>Контакты</h1>
           <div className="header-actions">
-            <button aria-label="Сортировка"><IconSort size={24} /></button>
+            <button aria-label="Сортировка" onClick={() => toast('Сортировка — скоро')}><IconSort size={24} /></button>
           </div>
         </div>
 
@@ -59,7 +61,7 @@ export default function ContactsScreen({ onOpenChat, onNewGroup }) {
             <span className="ca-icon" style={{ background: 'var(--av-blue)' }}><IconUsers size={22} /></span>
             <span className="ca-label">Новая группа</span>
           </button>
-          <button className="contact-action">
+          <button className="contact-action" onClick={() => toast('Звонки — в следующей волне')}>
             <span className="ca-icon" style={{ background: 'var(--av-green)' }}><IconPhone size={22} /></span>
             <span className="ca-label">Недавние звонки</span>
           </button>

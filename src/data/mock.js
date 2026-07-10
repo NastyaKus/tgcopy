@@ -1,7 +1,7 @@
 // Статические данные интерфейса (не пользовательские).
 // Чаты, контакты и профиль приходят из Supabase.
 
-export const folders = ['Все', 'Личные', 'Работа', 'Каналы', 'Боты', 'Непрочит.']
+export const folders = ['Все', 'Личные', 'Группы', 'Непрочит.']
 
 export const settingsGroups = [
   { id: 'account', title: 'Аккаунт', subtitle: 'Номер, имя пользователя, «О себе»', color: 'var(--av-blue)', icon: 'user' },

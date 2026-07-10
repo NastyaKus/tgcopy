@@ -3,12 +3,14 @@ import Avatar from '../components/Avatar.jsx'
 import { IconDots, IconCamera, IconEdit, IconSettings } from '../components/Icons.jsx'
 import { initialsOf } from '../data/mock.js'
 import { useAuth } from '../context/AuthContext.jsx'
+import { useToast } from '../components/Toast.jsx'
 import './ProfileScreen.css'
 
 const tabs = ['Публикации', 'Архив публикаций', 'Подарки']
 
-export default function ProfileScreen({ onEditProfile }) {
+export default function ProfileScreen({ onEditProfile, onGoSettings }) {
   const { profile } = useAuth()
+  const toast = useToast()
   const [tab, setTab] = useState(0)
 
   const name = profile?.display_name ?? '—'
@@ -18,8 +20,8 @@ export default function ProfileScreen({ onEditProfile }) {
     <div className="screen profile-screen">
       <div className="profile-hero">
         <div className="profile-hero-top">
-          <button className="hero-icon" aria-label="QR"><IconDots size={22} /></button>
-          <button className="hero-icon" aria-label="Меню"><IconDots size={22} /></button>
+          <button className="hero-icon" aria-label="QR" onClick={() => toast('QR-код — скоро')}><IconDots size={22} /></button>
+          <button className="hero-icon" aria-label="Меню" onClick={() => toast('Меню — скоро')}><IconDots size={22} /></button>
         </div>
 
         <Avatar
@@ -34,7 +36,7 @@ export default function ProfileScreen({ onEditProfile }) {
         </div>
 
         <div className="profile-actions">
-          <button className="pa-btn">
+          <button className="pa-btn" onClick={onEditProfile}>
             <IconCamera size={22} />
             <span>Выбрать фото</span>
           </button>
@@ -42,7 +44,7 @@ export default function ProfileScreen({ onEditProfile }) {
             <IconEdit size={20} />
             <span>Изменить</span>
           </button>
-          <button className="pa-btn">
+          <button className="pa-btn" onClick={onGoSettings}>
             <IconSettings size={20} />
             <span>Настройки</span>
           </button>
@@ -75,7 +77,7 @@ export default function ProfileScreen({ onEditProfile }) {
       <div className="profile-empty screen-pad-bottom">
         <div className="empty-title">Публикаций пока нет…</div>
         <div className="empty-sub">Публикуйте фотографии и видео в своём профиле</div>
-        <button className="empty-add">
+        <button className="empty-add" onClick={() => toast('Публикации — в следующей волне')}>
           <IconCamera size={20} /> Добавить
         </button>
       </div>

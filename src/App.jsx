@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { AuthProvider, useAuth } from './context/AuthContext.jsx'
-import StatusBar from './components/StatusBar.jsx'
+import { ToastProvider } from './components/Toast.jsx'
 import BottomNav from './components/BottomNav.jsx'
 import AuthScreen from './screens/auth/AuthScreen.jsx'
 import ChatsScreen from './screens/ChatsScreen.jsx'
@@ -18,43 +18,35 @@ function Splash() {
 
 function MainApp() {
   const [tab, setTab] = useState('chats')
-  const [openChat, setOpenChat] = useState(null) // объект беседы {id, ...}
-  const [overlay, setOverlay] = useState(null)    // 'new-group' | 'edit-profile'
+  const [openChat, setOpenChat] = useState(null)
+  const [overlay, setOverlay] = useState(null)
 
   if (openChat) {
-    return (
-      <div className="phone">
-        <StatusBar />
-        <ChatScreen conversation={openChat} onBack={() => setOpenChat(null)} />
-      </div>
-    )
+    return <div className="phone"><ChatScreen conversation={openChat} onBack={() => setOpenChat(null)} /></div>
   }
   if (overlay === 'new-group') {
     return (
       <div className="phone">
-        <StatusBar />
         <NewGroupScreen onBack={() => setOverlay(null)} onCreated={(conv) => { setOverlay(null); setOpenChat(conv) }} />
       </div>
     )
   }
   if (overlay === 'edit-profile') {
-    return (
-      <div className="phone">
-        <StatusBar />
-        <EditProfileScreen onBack={() => setOverlay(null)} />
-      </div>
-    )
+    return <div className="phone"><EditProfileScreen onBack={() => setOverlay(null)} /></div>
   }
 
   return (
     <div className="phone">
-      <StatusBar />
-      {tab === 'chats' && <ChatsScreen onOpenChat={setOpenChat} />}
+      {tab === 'chats' && <ChatsScreen onOpenChat={setOpenChat} onNewChat={() => setTab('contacts')} />}
       {tab === 'contacts' && (
         <ContactsScreen onOpenChat={setOpenChat} onNewGroup={() => setOverlay('new-group')} />
       )}
-      {tab === 'settings' && <SettingsScreen onEditProfile={() => setOverlay('edit-profile')} />}
-      {tab === 'profile' && <ProfileScreen onEditProfile={() => setOverlay('edit-profile')} />}
+      {tab === 'settings' && (
+        <SettingsScreen onEditProfile={() => setOverlay('edit-profile')} />
+      )}
+      {tab === 'profile' && (
+        <ProfileScreen onEditProfile={() => setOverlay('edit-profile')} onGoSettings={() => setTab('settings')} />
+      )}
       <BottomNav active={tab} onChange={setTab} />
     </div>
   )
@@ -63,14 +55,16 @@ function MainApp() {
 function Gate() {
   const { session, loading } = useAuth()
   if (loading) return <div className="phone"><Splash /></div>
-  if (!session) return <div className="phone"><StatusBar /><AuthScreen /></div>
+  if (!session) return <div className="phone"><AuthScreen /></div>
   return <MainApp />
 }
 
 export default function App() {
   return (
     <AuthProvider>
-      <Gate />
+      <ToastProvider>
+        <Gate />
+      </ToastProvider>
     </AuthProvider>
   )
 }

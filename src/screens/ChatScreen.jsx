@@ -15,7 +15,10 @@ import {
 } from '../lib/api.js'
 import { supabase } from '../lib/supabase.js'
 import { useAuth } from '../context/AuthContext.jsx'
+import { useToast } from '../components/Toast.jsx'
 import './ChatScreen.css'
+
+const EMOJI = ['😀','😂','😍','😊','😉','😎','🤔','😴','😭','😡','👍','👎','🙏','🔥','❤️','💯','🎉','👀','🥰','😅','🤣','😘','😱','🤯','✅','❌','⚡','🌟','💪','🙌']
 
 const isOnline = (iso) => iso && Date.now() - new Date(iso).getTime() < 90 * 1000
 
@@ -31,6 +34,7 @@ const dayKey = (iso) => new Date(iso).toDateString()
 
 export default function ChatScreen({ conversation, onBack }) {
   const { session, profile } = useAuth()
+  const toast = useToast()
   const myId = session?.user?.id
   const convId = conversation.id
 
@@ -45,6 +49,8 @@ export default function ChatScreen({ conversation, onBack }) {
   const [typingName, setTypingName] = useState(null)
   const [pinned, setPinned] = useState(null)
   const [recording, setRecording] = useState(false)
+  const [showEmoji, setShowEmoji] = useState(false)
+  const [showAttach, setShowAttach] = useState(false)
 
   const scrollRef = useRef(null)
   const fileRef = useRef(null)
@@ -271,8 +277,8 @@ export default function ChatScreen({ conversation, onBack }) {
           <div className={`conv-status ${typingName || online ? 'accent' : ''}`}>{headerStatus}</div>
         </div>
         <div className="conv-actions">
-          <button aria-label="Звонок"><IconPhone size={22} /></button>
-          <button aria-label="Меню"><IconDots size={22} /></button>
+          <button aria-label="Звонок" onClick={() => toast('Звонки — в следующей волне')}><IconPhone size={22} /></button>
+          <button aria-label="Меню" onClick={() => toast('Меню чата — скоро')}><IconDots size={22} /></button>
         </div>
       </header>
 
@@ -331,16 +337,42 @@ export default function ChatScreen({ conversation, onBack }) {
         </div>
       )}
 
+      {showAttach && (
+        <>
+          <div className="attach-backdrop" onClick={() => setShowAttach(false)} />
+          <div className="attach-menu">
+            <button type="button" onClick={() => { setShowAttach(false); imageRef.current?.click() }}>
+              <span className="attach-ic" style={{ background: 'var(--av-purple)' }}><IconImage size={20} /></span> Фото
+            </button>
+            <button type="button" onClick={() => { setShowAttach(false); fileRef.current?.click() }}>
+              <span className="attach-ic" style={{ background: 'var(--av-blue)' }}><IconFile size={20} /></span> Файл
+            </button>
+          </div>
+        </>
+      )}
+
+      {showEmoji && (
+        <div className="emoji-picker">
+          {EMOJI.map((e) => (
+            <button key={e} type="button" className="emoji-cell"
+              onClick={() => { setText((t) => t + e); broadcastTyping() }}>
+              {e}
+            </button>
+          ))}
+        </div>
+      )}
+
       <form className="composer" onSubmit={handleSubmit}>
-        <button type="button" className="comp-icon" onClick={() => imageRef.current?.click()} aria-label="Фото"><IconImage size={24} /></button>
+        <button type="button" className={`comp-icon ${showEmoji ? 'active' : ''}`} onClick={() => setShowEmoji((v) => !v)} aria-label="Эмодзи"><IconSmile size={26} /></button>
         <input
           className="comp-input"
           placeholder={recording ? 'Идёт запись…' : 'Сообщение'}
           value={text}
           onChange={(e) => { setText(e.target.value); broadcastTyping() }}
+          onFocus={() => setShowEmoji(false)}
           disabled={recording}
         />
-        <button type="button" className="comp-icon" onClick={() => fileRef.current?.click()} aria-label="Файл"><IconPaperclip size={24} /></button>
+        <button type="button" className="comp-icon" onClick={() => setShowAttach((v) => !v)} aria-label="Прикрепить"><IconPaperclip size={24} /></button>
         {text.trim() ? (
           <button type="submit" className="comp-camera" aria-label="Отправить"><IconSend size={22} /></button>
         ) : (

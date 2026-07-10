@@ -5,6 +5,7 @@ import {
 } from '../components/Icons.jsx'
 import { settingsGroups, initialsOf } from '../data/mock.js'
 import { useAuth } from '../context/AuthContext.jsx'
+import { useToast } from '../components/Toast.jsx'
 import './SettingsScreen.css'
 
 const groupIcons = {
@@ -19,6 +20,7 @@ const groupIcons = {
 
 export default function SettingsScreen({ onEditProfile }) {
   const { profile, signOut } = useAuth()
+  const toast = useToast()
   const name = profile?.display_name ?? '—'
   const username = profile?.username ? `@${profile.username}` : ''
 
@@ -26,8 +28,8 @@ export default function SettingsScreen({ onEditProfile }) {
     <div className="screen">
       <div className="screen-header settings-header">
         <div className="header-actions">
-          <button aria-label="Поиск"><IconSearch size={24} /></button>
-          <button aria-label="Меню"><IconDots size={24} /></button>
+          <button aria-label="Поиск" onClick={() => toast('Поиск по настройкам — скоро')}><IconSearch size={24} /></button>
+          <button aria-label="Меню" onClick={() => toast('Меню — скоро')}><IconDots size={24} /></button>
         </div>
       </div>
 
@@ -58,7 +60,7 @@ export default function SettingsScreen({ onEditProfile }) {
         {settingsGroups.map((g) => {
           const Icon = groupIcons[g.icon]
           return (
-            <button key={g.id} className="settings-row" onClick={g.id === 'account' ? onEditProfile : undefined}>
+            <button key={g.id} className="settings-row" onClick={g.id === 'account' ? onEditProfile : () => toast(`«${g.title}» — в следующей волне`)}>
               <span className="settings-icon" style={{ background: g.color }}>
                 <Icon size={20} />
               </span>

@@ -211,6 +211,61 @@
 
 .comp-camera.recording { background: #ff4d4d; color: #fff; animation: rec-pulse 1s infinite; }
 @keyframes rec-pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.6; } }
+.comp-icon.active { color: var(--accent); }
+
+/* Эмодзи-пикер */
+.emoji-picker {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 2px;
+  padding: 10px 12px;
+  background: var(--bg-elevated);
+  border-top: 1px solid var(--divider);
+  max-height: 200px;
+  overflow-y: auto;
+}
+.emoji-cell {
+  font-size: 26px;
+  line-height: 1;
+  padding: 6px 0;
+  border-radius: 8px;
+  transition: background 0.1s;
+}
+.emoji-cell:active { background: var(--panel); }
+
+/* Меню вложений */
+.attach-backdrop { position: absolute; inset: 0; z-index: 20; }
+.attach-menu {
+  position: absolute;
+  right: 14px;
+  bottom: calc(60px + env(safe-area-inset-bottom, 0));
+  z-index: 21;
+  background: var(--panel-2);
+  border-radius: 14px;
+  padding: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 160px;
+}
+.attach-menu button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 16px;
+  text-align: left;
+}
+.attach-menu button:active { background: var(--panel); }
+.attach-ic {
+  width: 36px; height: 36px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; flex: none;
+}
 
 .composer {
   flex: none;
