@@ -99,6 +99,10 @@
   padding-bottom: 9px;
 }
 .settings-row:active { background: var(--panel-2); }
+@media (hover: hover) {
+  .settings-row:hover { background: var(--panel-2); }
+  .account-row:hover { background: var(--panel-2); }
+}
 
 .settings-icon {
   width: 40px;

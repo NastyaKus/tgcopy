@@ -72,8 +72,15 @@
   padding: 9px 14px;
   text-align: left;
   width: 100%;
+  border-radius: 12px;
+  transition: background var(--dur-fast) var(--ease);
 }
 .chat-row:active { background: var(--panel); }
+@media (hover: hover) {
+  .chat-row:hover { background: var(--panel); }
+}
+.chat-row.active { background: var(--accent-soft); }
+.chat-row.active .chat-body { border-bottom-color: transparent; }
 
 .chat-body {
   flex: 1;

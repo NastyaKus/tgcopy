@@ -3,6 +3,7 @@ import Avatar from '../components/Avatar.jsx'
 import MessageBubble from '../components/MessageBubble.jsx'
 import MessageMenu from '../components/MessageMenu.jsx'
 import ImageViewer from '../components/ImageViewer.jsx'
+import TypingDots from '../components/TypingDots.jsx'
 import {
   IconBack, IconPhone, IconDots, IconSmile, IconPaperclip,
   IconCamera, IconSend, IconClose, IconReply, IconPencil, IconPin, IconImage, IconFile, IconMic,
@@ -32,7 +33,7 @@ function dateLabel(iso) {
 }
 const dayKey = (iso) => new Date(iso).toDateString()
 
-export default function ChatScreen({ conversation, onBack }) {
+export default function ChatScreen({ conversation, onBack, embedded }) {
   const { session, profile } = useAuth()
   const toast = useToast()
   const myId = session?.user?.id
@@ -270,11 +271,13 @@ export default function ChatScreen({ conversation, onBack }) {
   return (
     <div className="chat-screen">
       <header className="conv-header">
-        <button className="conv-back" onClick={onBack} aria-label="Назад"><IconBack size={26} /></button>
+        {!embedded && <button className="conv-back" onClick={onBack} aria-label="Назад"><IconBack size={26} /></button>}
         <Avatar color={meta.avatarColor} avatarUrl={meta.avatarUrl} initials={initialsOf(meta.title)} size={40} />
         <div className="conv-title">
           <div className="conv-name">{meta.title}</div>
-          <div className={`conv-status ${typingName || online ? 'accent' : ''}`}>{headerStatus}</div>
+          <div className={`conv-status ${typingName || online ? 'accent' : ''}`}>
+            {typingName ? <>печатает<TypingDots inline /></> : headerStatus}
+          </div>
         </div>
         <div className="conv-actions">
           <button aria-label="Звонок" onClick={() => toast('Звонки — в следующей волне')}><IconPhone size={22} /></button>

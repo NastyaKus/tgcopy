@@ -1,0 +1,32 @@
+.chat-placeholder {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background:
+    radial-gradient(circle at 50% 40%, rgba(245, 158, 11, 0.06), transparent 55%),
+    #0b0f13;
+  animation: fade-in var(--dur) var(--ease);
+}
+.cp-badge {
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, var(--accent), var(--accent-2));
+  color: #1a1206;
+  font-size: 48px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-accent);
+}
+.cp-text {
+  color: var(--text-muted);
+  font-size: 15px;
+  background: var(--panel);
+  padding: 8px 18px;
+  border-radius: 18px;
+}

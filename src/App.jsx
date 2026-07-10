@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { AuthProvider, useAuth } from './context/AuthContext.jsx'
 import { ToastProvider } from './components/Toast.jsx'
+import { useIsDesktop } from './hooks/useMediaQuery.js'
 import BottomNav from './components/BottomNav.jsx'
+import ChatPlaceholder from './components/ChatPlaceholder.jsx'
 import AuthScreen from './screens/auth/AuthScreen.jsx'
 import ChatsScreen from './screens/ChatsScreen.jsx'
 import ChatScreen from './screens/ChatScreen.jsx'
@@ -17,45 +19,72 @@ function Splash() {
 }
 
 function MainApp() {
+  const isDesktop = useIsDesktop()
   const [tab, setTab] = useState('chats')
   const [openChat, setOpenChat] = useState(null)
   const [overlay, setOverlay] = useState(null)
+  const [unread, setUnread] = useState(0)
 
-  if (openChat) {
-    return <div className="phone"><ChatScreen conversation={openChat} onBack={() => setOpenChat(null)} /></div>
+  const listFor = (t) => {
+    if (t === 'chats')
+      return <ChatsScreen onOpenChat={setOpenChat} onNewChat={() => setTab('contacts')}
+        activeId={openChat?.id} onUnreadChange={setUnread} />
+    if (t === 'contacts')
+      return <ContactsScreen onOpenChat={setOpenChat} onNewGroup={() => setOverlay('new-group')} />
+    if (t === 'settings')
+      return <SettingsScreen onEditProfile={() => setOverlay('edit-profile')} />
+    if (t === 'profile')
+      return <ProfileScreen onEditProfile={() => setOverlay('edit-profile')} onGoSettings={() => setTab('settings')} />
+    return null
   }
-  if (overlay === 'new-group') {
+
+  const overlayEl = () => {
+    if (overlay === 'new-group')
+      return <NewGroupScreen onBack={() => setOverlay(null)} onCreated={(conv) => { setOverlay(null); setOpenChat(conv) }} />
+    if (overlay === 'edit-profile')
+      return <EditProfileScreen onBack={() => setOverlay(null)} />
+    return null
+  }
+
+  // ── Десктоп: две панели ──
+  if (isDesktop) {
     return (
-      <div className="phone">
-        <NewGroupScreen onBack={() => setOverlay(null)} onCreated={(conv) => { setOverlay(null); setOpenChat(conv) }} />
+      <div className="desktop">
+        <BottomNav variant="rail" active={tab} unread={unread}
+          onChange={(t) => { setTab(t); setOverlay(null) }} />
+        <div className="desktop-list" key={tab}>{listFor(tab)}</div>
+        <div className="desktop-main">
+          {openChat
+            ? <ChatScreen key={openChat.id} conversation={openChat} embedded onBack={() => setOpenChat(null)} />
+            : <ChatPlaceholder />}
+        </div>
+        {overlay && <div className="desktop-overlay">{overlayEl()}</div>}
       </div>
     )
   }
-  if (overlay === 'edit-profile') {
-    return <div className="phone"><EditProfileScreen onBack={() => setOverlay(null)} /></div>
-  }
+
+  // ── Мобайл: одна панель ──
+  if (openChat)
+    return <div className="phone"><ChatScreen key={openChat.id} conversation={openChat} onBack={() => setOpenChat(null)} /></div>
+  if (overlay)
+    return <div className="phone">{overlayEl()}</div>
 
   return (
     <div className="phone">
-      {tab === 'chats' && <ChatsScreen onOpenChat={setOpenChat} onNewChat={() => setTab('contacts')} />}
-      {tab === 'contacts' && (
-        <ContactsScreen onOpenChat={setOpenChat} onNewGroup={() => setOverlay('new-group')} />
-      )}
-      {tab === 'settings' && (
-        <SettingsScreen onEditProfile={() => setOverlay('edit-profile')} />
-      )}
-      {tab === 'profile' && (
-        <ProfileScreen onEditProfile={() => setOverlay('edit-profile')} onGoSettings={() => setTab('settings')} />
-      )}
-      <BottomNav active={tab} onChange={setTab} />
+      <div className="screen-enter" key={tab} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+        {listFor(tab)}
+      </div>
+      <BottomNav active={tab} unread={unread} onChange={setTab} />
     </div>
   )
 }
 
 function Gate() {
   const { session, loading } = useAuth()
-  if (loading) return <div className="phone"><Splash /></div>
-  if (!session) return <div className="phone"><AuthScreen /></div>
+  const isDesktop = useIsDesktop()
+  const frame = `phone${isDesktop ? ' framed' : ''}`
+  if (loading) return <div className={frame}><Splash /></div>
+  if (!session) return <div className={frame}><AuthScreen /></div>
   return <MainApp />
 }
 

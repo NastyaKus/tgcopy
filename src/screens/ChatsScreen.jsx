@@ -17,7 +17,7 @@ function previewText(m, myId) {
   return prefix + (m.content || '')
 }
 
-export default function ChatsScreen({ onOpenChat, onNewChat }) {
+export default function ChatsScreen({ onOpenChat, onNewChat, activeId, onUnreadChange }) {
   const { session } = useAuth()
   const toast = useToast()
   const myId = session?.user?.id
@@ -29,10 +29,14 @@ export default function ChatsScreen({ onOpenChat, onNewChat }) {
 
   const load = useCallback(async () => {
     if (!myId) return
-    try { setConvos(await getConversations(myId)) }
+    try {
+      const data = await getConversations(myId)
+      setConvos(data)
+      onUnreadChange?.(data.reduce((s, c) => s + (c.unread || 0), 0))
+    }
     catch (e) { console.error(e) }
     finally { setLoading(false) }
-  }, [myId])
+  }, [myId, onUnreadChange])
 
   useEffect(() => {
     load()
@@ -101,7 +105,7 @@ export default function ChatsScreen({ onOpenChat, onNewChat }) {
             {filtered.map((c) => {
               const outgoing = c.last?.sender_id === myId
               return (
-                <button key={c.id} className="chat-row" onClick={() => onOpenChat(c)}>
+                <button key={c.id} className={`chat-row ${c.id === activeId ? 'active' : ''}`} onClick={() => onOpenChat(c)}>
                   <Avatar color={c.avatarColor} avatarUrl={c.avatarUrl} initials={initialsOf(c.title)} />
                   <div className="chat-body">
                     <div className="chat-top">

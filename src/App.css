@@ -87,11 +87,17 @@
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background: var(--accent);
+  background: linear-gradient(145deg, var(--accent), var(--accent-2));
   color: #1a1206;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 6px 18px rgba(245, 158, 11, 0.4);
+  box-shadow: var(--shadow-accent);
   z-index: 5;
+  transition: transform var(--dur) var(--ease-spring), box-shadow var(--dur) var(--ease);
+  animation: pop-in var(--dur) var(--ease-spring);
 }
+@media (hover: hover) {
+  .fab:hover { transform: translateY(-3px) scale(1.05); box-shadow: 0 10px 26px rgba(245, 158, 11, 0.5); }
+}
+.fab:active { transform: scale(0.94); }

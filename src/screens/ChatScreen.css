@@ -80,7 +80,10 @@
   font-size: 16px;
   line-height: 1.32;
   word-wrap: break-word;
+  animation: bubble-in var(--dur) var(--ease);
+  box-shadow: var(--shadow-1);
 }
+.reaction { animation: pop-in var(--dur) var(--ease-spring); }
 .msg.in .bubble {
   background: var(--bubble-in);
   color: var(--text);

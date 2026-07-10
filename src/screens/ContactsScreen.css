@@ -48,7 +48,10 @@
   width: 100%;
   text-align: left;
 }
+.contact-row { border-radius: 12px; transition: background var(--dur-fast) var(--ease); }
 .contact-row:active { background: var(--panel); }
+@media (hover: hover) { .contact-row:hover { background: var(--panel); } }
+@media (hover: hover) { .contact-action:hover { background: var(--panel-2); } }
 .contact-body {
   flex: 1;
   min-width: 0;

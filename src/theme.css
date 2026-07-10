@@ -21,6 +21,19 @@
 
   --nav-h: 62px;
   --header-h: 58px;
+  --rail-w: 76px;
+  --list-w: 380px;
+
+  /* Тени и «поднятие» */
+  --shadow-1: 0 2px 10px rgba(0, 0, 0, 0.25);
+  --shadow-2: 0 10px 30px rgba(0, 0, 0, 0.45);
+  --shadow-accent: 0 6px 20px rgba(245, 158, 11, 0.35);
+
+  /* Анимации */
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-fast: 0.14s;
+  --dur: 0.24s;
 
   /* Цвета аватаров-заглушек */
   --av-red: #e8635a;
@@ -52,6 +65,7 @@ body {
 
 #root {
   height: 100vh;
+  height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -65,26 +79,69 @@ button {
   color: inherit;
 }
 
-/* Мобильная рамка-«телефон» */
+/* Мобильный контейнер: на всю высоту, нижняя навигация всегда видна */
 .phone {
   position: relative;
   width: 100%;
-  max-width: 430px;
   height: 100vh;
-  max-height: 932px;
+  height: 100dvh;
+  min-height: 0;
   background: var(--bg);
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 
-@media (min-width: 460px) {
-  .phone {
+/* Планшет/десктоп: рамка-«телефон» только для одноколоночных экранов (вход) */
+@media (min-width: 900px) {
+  .phone.framed {
+    width: 100%;
+    max-width: 420px;
+    height: 92dvh;
+    max-height: 900px;
     border-radius: 28px;
-    box-shadow: 0 0 0 10px #05070a, 0 24px 60px rgba(0, 0, 0, 0.6);
-    height: 92vh;
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.04), var(--shadow-2);
   }
 }
+
+/* ── Десктоп: двухпанельная раскладка ── */
+.desktop {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100dvh;
+  background: var(--bg);
+  overflow: hidden;
+}
+.desktop-list {
+  position: relative;
+  width: var(--list-w);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--divider);
+  background: var(--bg);
+  overflow: hidden;
+}
+/* FAB привязан к колонке списка, а не ко всему окну */
+.desktop-list .fab { bottom: 24px; right: 24px; }
+.desktop-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: #0b0f13;
+}
+.desktop-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  background: var(--bg);
+  animation: fade-in var(--dur) var(--ease);
+}
+.desktop-overlay > * { flex: 1; }
 
 /* Статус-бар */
 .statusbar {
@@ -109,11 +166,27 @@ button {
 /* Прокручиваемая область экрана */
 .screen {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
 }
-.screen::-webkit-scrollbar { width: 0; }
+
+/* Тонкие темизированные скроллбары (десктоп) */
+.screen::-webkit-scrollbar,
+.messages::-webkit-scrollbar,
+.emoji-picker::-webkit-scrollbar { width: 0; }
+@media (hover: hover) and (min-width: 900px) {
+  .screen::-webkit-scrollbar,
+  .messages::-webkit-scrollbar { width: 8px; }
+  .screen::-webkit-scrollbar-thumb,
+  .messages::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 4px;
+  }
+  .screen:hover::-webkit-scrollbar-thumb,
+  .messages:hover::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); }
+}
 
 .screen-pad-bottom { padding-bottom: 12px; }
 
@@ -124,4 +197,43 @@ button {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* ── Глобальные анимации ── */
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes slide-in-right {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes pop-in {
+  0% { opacity: 0; transform: scale(0.8); }
+  60% { transform: scale(1.05); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes bubble-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Плавное появление экрана при монтировании */
+.screen-enter { animation: fade-up var(--dur) var(--ease); }
+
+/* Нажатие на кнопки — лёгкое «утопление» */
+button { transition: transform var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+button:active { transform: scale(0.96); }
+/* Полноширинные строки-списки не «сжимаются», у них фон-фидбек */
+.chat-row:active, .contact-row:active, .settings-row:active,
+.nav-item:active, .account-row:active, .mm-item:active,
+.folder:active, .ptab:active, .contact-action:active { transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
 }

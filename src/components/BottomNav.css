@@ -6,6 +6,7 @@
   background: var(--bg-elevated);
   border-top: 1px solid var(--divider);
   padding-bottom: env(safe-area-inset-bottom, 0);
+  z-index: 10;
 }
 
 .nav-item {
@@ -16,17 +17,16 @@
   justify-content: center;
   gap: 3px;
   color: var(--text-muted);
-  transition: color 0.15s;
-}
-
-.nav-item.active {
-  color: var(--accent);
-}
-
-.nav-icon-wrap {
+  transition: color var(--dur) var(--ease);
   position: relative;
-  display: flex;
 }
+.nav-item.active { color: var(--accent); }
+
+/* Иконка чуть «подпрыгивает» при активации */
+.nav-item .nav-icon-wrap { transition: transform var(--dur) var(--ease-spring); }
+.nav-item.active .nav-icon-wrap { transform: translateY(-2px) scale(1.08); }
+
+.nav-icon-wrap { position: relative; display: flex; }
 
 .nav-badge {
   position: absolute;
@@ -43,13 +43,30 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  animation: pop-in var(--dur) var(--ease-spring);
 }
 
-.nav-item.active .nav-badge {
-  background: var(--accent);
-}
+.nav-label { font-size: 11px; font-weight: 500; }
 
-.nav-label {
-  font-size: 11px;
-  font-weight: 500;
+/* ── Вертикальный rail (десктоп) ── */
+.side-rail {
+  flex: none;
+  width: var(--rail-w);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 14px 8px;
+  background: var(--bg-elevated);
+  border-right: 1px solid var(--divider);
 }
+.side-rail .nav-item {
+  flex: none;
+  padding: 10px 4px;
+  border-radius: 14px;
+  gap: 5px;
+  transition: color var(--dur) var(--ease), background var(--dur) var(--ease);
+}
+.side-rail .nav-item:hover { background: var(--panel); }
+.side-rail .nav-item.active { background: var(--accent-soft); }
+.side-rail .nav-label { font-size: 10px; }
