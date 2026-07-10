@@ -7,7 +7,7 @@ import './ProfileScreen.css'
 
 const tabs = ['Публикации', 'Архив публикаций', 'Подарки']
 
-export default function ProfileScreen() {
+export default function ProfileScreen({ onEditProfile }) {
   const { profile } = useAuth()
   const [tab, setTab] = useState(0)
 
@@ -24,6 +24,7 @@ export default function ProfileScreen() {
 
         <Avatar
           color={profile?.avatar_color ?? 'var(--accent)'}
+          avatarUrl={profile?.avatar_url}
           initials={initialsOf(name)}
           size={110}
         />
@@ -37,7 +38,7 @@ export default function ProfileScreen() {
             <IconCamera size={22} />
             <span>Выбрать фото</span>
           </button>
-          <button className="pa-btn">
+          <button className="pa-btn" onClick={onEditProfile}>
             <IconEdit size={20} />
             <span>Изменить</span>
           </button>

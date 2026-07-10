@@ -17,7 +17,7 @@ const groupIcons = {
   devices: IconDevices,
 }
 
-export default function SettingsScreen() {
+export default function SettingsScreen({ onEditProfile }) {
   const { profile, signOut } = useAuth()
   const name = profile?.display_name ?? '—'
   const username = profile?.username ? `@${profile.username}` : ''
@@ -32,24 +32,23 @@ export default function SettingsScreen() {
       </div>
 
       <div className="settings-hero">
-        <div className="settings-avatar-wrap">
+        <button className="settings-avatar-wrap" onClick={onEditProfile}>
           <Avatar
             color={profile?.avatar_color ?? 'var(--accent)'}
+            avatarUrl={profile?.avatar_url}
             initials={initialsOf(name)}
             size={96}
           />
           <span className="avatar-camera"><IconCamera size={18} /></span>
-        </div>
+        </button>
         <div className="settings-name">{name}</div>
         <div className="settings-sub">{username}</div>
       </div>
 
       <div className="settings-card">
         <div className="settings-card-title">Аккаунты</div>
-        <button className="account-row">
-          <span className="account-av" style={{ background: profile?.avatar_color ?? 'var(--av-red)' }}>
-            {initialsOf(name)}
-          </span>
+        <button className="account-row" onClick={onEditProfile}>
+          <Avatar color={profile?.avatar_color} avatarUrl={profile?.avatar_url} initials={initialsOf(name)} size={40} />
           <span className="account-name">{name}</span>
           <IconChevron size={20} className="chev" />
         </button>
@@ -59,7 +58,7 @@ export default function SettingsScreen() {
         {settingsGroups.map((g) => {
           const Icon = groupIcons[g.icon]
           return (
-            <button key={g.id} className="settings-row">
+            <button key={g.id} className="settings-row" onClick={g.id === 'account' ? onEditProfile : undefined}>
               <span className="settings-icon" style={{ background: g.color }}>
                 <Icon size={20} />
               </span>

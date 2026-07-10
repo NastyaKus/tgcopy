@@ -1,101 +1,274 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import Avatar from '../components/Avatar.jsx'
+import MessageBubble from '../components/MessageBubble.jsx'
+import MessageMenu from '../components/MessageMenu.jsx'
+import ImageViewer from '../components/ImageViewer.jsx'
 import {
   IconBack, IconPhone, IconDots, IconSmile, IconPaperclip,
-  IconCamera, IconMic, IconDoubleCheck, IconCheck,
+  IconCamera, IconSend, IconClose, IconReply, IconPencil, IconPin, IconImage, IconFile, IconMic,
 } from '../components/Icons.jsx'
 import { initialsOf, lastSeenText, timeOf } from '../data/mock.js'
-import { getMessages, sendMessage, markRead, subscribeIncoming } from '../lib/api.js'
+import {
+  getConversationMeta, getMessages, sendMessage, editMessage, deleteMessage,
+  pinMessage, toggleReaction, markRead, uploadAttachment, getMessage,
+  subscribeConversation, typingChannel,
+} from '../lib/api.js'
+import { supabase } from '../lib/supabase.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import './ChatScreen.css'
 
-const isOnline = (iso) => iso && Date.now() - new Date(iso).getTime() < 2 * 60 * 1000
+const isOnline = (iso) => iso && Date.now() - new Date(iso).getTime() < 90 * 1000
 
-export default function ChatScreen({ partner, onBack }) {
-  const { session } = useAuth()
+function dateLabel(iso) {
+  const d = new Date(iso)
+  const now = new Date()
+  const diffDays = Math.floor((now.setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 86400000)
+  if (diffDays === 0) return 'Сегодня'
+  if (diffDays === 1) return 'Вчера'
+  return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
+}
+const dayKey = (iso) => new Date(iso).toDateString()
+
+export default function ChatScreen({ conversation, onBack }) {
+  const { session, profile } = useAuth()
   const myId = session?.user?.id
+  const convId = conversation.id
+
+  const [meta, setMeta] = useState(conversation)
   const [messages, setMessages] = useState([])
   const [text, setText] = useState('')
   const [loading, setLoading] = useState(true)
-  const scrollRef = useRef(null)
+  const [menuFor, setMenuFor] = useState(null)
+  const [reply, setReply] = useState(null)     // сообщение, на которое отвечаем
+  const [editing, setEditing] = useState(null) // сообщение, которое правим
+  const [viewImage, setViewImage] = useState(null)
+  const [typingName, setTypingName] = useState(null)
+  const [pinned, setPinned] = useState(null)
+  const [recording, setRecording] = useState(false)
 
-  const scrollToBottom = () => {
-    requestAnimationFrame(() => {
-      const el = scrollRef.current
-      if (el) el.scrollTop = el.scrollHeight
+  const scrollRef = useRef(null)
+  const fileRef = useRef(null)
+  const imageRef = useRef(null)
+  const typingChanRef = useRef(null)
+  const recorderRef = useRef(null)
+  const readMapRef = useRef({}) // userId -> last_read_at (для галочек)
+
+  const scrollToBottom = () => requestAnimationFrame(() => {
+    const el = scrollRef.current
+    if (el) el.scrollTop = el.scrollHeight
+  })
+
+  // Обогащаем сообщения превью реплаев и статусом прочтения
+  const decorate = useCallback((list) => {
+    const byId = new Map(list.map((m) => [m.id, m]))
+    const others = Object.entries(readMapRef.current).filter(([uid]) => uid !== myId).map(([, v]) => v)
+    const minRead = others.length ? Math.min(...others.map((t) => new Date(t).getTime())) : 0
+    return list.map((m) => {
+      const src = m.reply_to ? byId.get(m.reply_to) : null
+      return {
+        ...m,
+        reply_to_preview: src
+          ? { name: src.sender_id === myId ? 'Вы' : (meta.members?.find((p) => p?.id === src.sender_id)?.display_name || ''), text: previewText(src) }
+          : null,
+        read_by_all: m.sender_id === myId && minRead > 0 && new Date(m.created_at).getTime() <= minRead,
+      }
     })
-  }
+  }, [myId, meta.members])
+
+  const loadReadMap = useCallback(async () => {
+    const { data } = await supabase
+      .from('conversation_members')
+      .select('user_id, last_read_at')
+      .eq('conversation_id', convId)
+    readMapRef.current = Object.fromEntries((data || []).map((r) => [r.user_id, r.last_read_at]))
+  }, [convId])
 
   const load = useCallback(async () => {
-    if (!myId) return
     try {
-      const data = await getMessages(myId, partner.id)
-      setMessages(data)
-      await markRead(myId, partner.id)
+      const [m, msgs] = await Promise.all([getConversationMeta(myId, convId), getMessages(convId)])
+      setMeta(m)
+      await loadReadMap()
+      setMessages(decorate(msgs))
+      if (m.pinnedMessageId) {
+        try { setPinned(await getMessage(m.pinnedMessageId)) } catch { /* удалено */ }
+      }
+      await markRead(convId, myId)
     } catch (e) {
       console.error(e)
     } finally {
       setLoading(false)
       scrollToBottom()
     }
-  }, [myId, partner.id])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [myId, convId, loadReadMap])
 
+  useEffect(() => { load() }, [load])
+
+  // Realtime: новые/изменённые сообщения и реакции
   useEffect(() => {
-    load()
-    if (!myId) return
-    // Входящие именно от этого собеседника
-    const unsub = subscribeIncoming(myId, (msg) => {
-      if (msg.sender_id !== partner.id) return
-      setMessages((prev) =>
-        prev.some((m) => m.id === msg.id) ? prev : [...prev, msg],
-      )
-      markRead(myId, partner.id).catch(() => {})
-      scrollToBottom()
+    const unsub = subscribeConversation(convId, {
+      onMessage: async (row) => {
+        if (row.sender_id === myId) return // своё уже добавлено оптимистично
+        const full = await getMessage(row.id).catch(() => row)
+        setMessages((prev) => prev.some((x) => x.id === full.id) ? prev : decorate([...prev, { ...full, reactions: [] }]))
+        markRead(convId, myId).catch(() => {})
+        scrollToBottom()
+      },
+      onMessageUpdate: (row) => {
+        setMessages((prev) => decorate(prev.map((m) => m.id === row.id ? { ...m, ...row } : m)))
+      },
+      onReaction: async () => {
+        const msgs = await getMessages(convId)
+        setMessages(decorate(msgs))
+      },
     })
     return unsub
-  }, [myId, partner.id, load])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [convId, myId])
 
-  const handleSend = async (e) => {
+  // «печатает…» через broadcast
+  useEffect(() => {
+    const ch = typingChannel(convId)
+    ch.on('broadcast', { event: 'typing' }, ({ payload }) => {
+      if (payload.userId === myId) return
+      setTypingName(payload.name)
+      clearTimeout(ch._t)
+      ch._t = setTimeout(() => setTypingName(null), 3000)
+    }).subscribe()
+    typingChanRef.current = ch
+    return () => { supabase.removeChannel(ch) }
+  }, [convId, myId])
+
+  const broadcastTyping = () => {
+    typingChanRef.current?.send({
+      type: 'broadcast', event: 'typing',
+      payload: { userId: myId, name: profile?.display_name || '' },
+    })
+  }
+
+  // ── Отправка ──
+  const doSend = async (payload) => {
+    const temp = {
+      id: `temp-${Date.now()}`, conversation_id: convId, sender_id: myId,
+      content: payload.content ?? null, type: payload.type ?? 'text',
+      attachment_url: payload.attachment_url ?? null, attachment_meta: payload.attachment_meta ?? null,
+      reply_to: payload.reply_to ?? null, created_at: new Date().toISOString(),
+      deleted: false, reactions: [], pending: true,
+    }
+    setMessages((prev) => decorate([...prev, temp]))
+    scrollToBottom()
+    try {
+      const saved = await sendMessage(convId, myId, payload)
+      setMessages((prev) => decorate(prev.map((m) => m.id === temp.id ? saved : m)))
+    } catch (e) {
+      console.error(e)
+      setMessages((prev) => prev.filter((m) => m.id !== temp.id))
+    }
+  }
+
+  const handleSubmit = async (e) => {
     e?.preventDefault()
     const content = text.trim()
     if (!content) return
     setText('')
-
-    // Оптимистичное сообщение
-    const temp = {
-      id: `temp-${Date.now()}`,
-      sender_id: myId,
-      recipient_id: partner.id,
-      content,
-      created_at: new Date().toISOString(),
-      read: false,
-      pending: true,
+    if (editing) {
+      const id = editing.id
+      setEditing(null)
+      setMessages((prev) => prev.map((m) => m.id === id ? { ...m, content, edited_at: new Date().toISOString() } : m))
+      try { await editMessage(id, content) } catch (err) { console.error(err) }
+      return
     }
-    setMessages((prev) => [...prev, temp])
-    scrollToBottom()
-
-    try {
-      const saved = await sendMessage(myId, partner.id, content)
-      setMessages((prev) => prev.map((m) => (m.id === temp.id ? saved : m)))
-    } catch (err) {
-      console.error(err)
-      setMessages((prev) => prev.filter((m) => m.id !== temp.id))
-      setText(content)
-    }
+    const replyId = reply?.id
+    setReply(null)
+    await doSend({ content, type: 'text', reply_to: replyId })
   }
 
-  const status = isOnline(partner.last_seen) ? 'в сети' : lastSeenText(partner.last_seen)
+  const handleFile = async (e, kind) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    const type = kind === 'image' ? 'image' : 'file'
+    try {
+      const url = await uploadAttachment(file, convId)
+      await doSend({
+        type, attachment_url: url,
+        attachment_meta: { name: file.name, size: file.size, mime: file.type },
+        reply_to: reply?.id,
+      })
+      setReply(null)
+    } catch (err) { console.error(err); alert('Не удалось загрузить файл') }
+  }
+
+  // ── Запись голосового ──
+  const toggleRecord = async () => {
+    if (recording) {
+      recorderRef.current?.stop()
+      return
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const rec = new MediaRecorder(stream)
+      const chunks = []
+      const started = Date.now()
+      rec.ondataavailable = (ev) => chunks.push(ev.data)
+      rec.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop())
+        setRecording(false)
+        const blob = new Blob(chunks, { type: 'audio/webm' })
+        const dur = Math.round((Date.now() - started) / 1000)
+        const file = new File([blob], `voice-${Date.now()}.webm`, { type: 'audio/webm' })
+        try {
+          const url = await uploadAttachment(file, convId)
+          await doSend({ type: 'voice', attachment_url: url, attachment_meta: { duration: dur } })
+        } catch (err) { console.error(err) }
+      }
+      recorderRef.current = rec
+      rec.start()
+      setRecording(true)
+    } catch { alert('Нет доступа к микрофону') }
+  }
+
+  // ── Действия меню ──
+  const onAction = async (action, m) => {
+    if (action === 'reply') { setReply(m); setEditing(null) }
+    if (action === 'copy') navigator.clipboard?.writeText(m.content || '')
+    if (action === 'edit') { setEditing(m); setReply(null); setText(m.content || '') }
+    if (action === 'delete') {
+      setMessages((prev) => prev.map((x) => x.id === m.id ? { ...x, deleted: true } : x))
+      try { await deleteMessage(m.id) } catch (e) { console.error(e) }
+    }
+    if (action === 'pin') {
+      setPinned(m)
+      try { await pinMessage(convId, m.id) } catch (e) { console.error(e) }
+    }
+    if (action === 'forward') alert('Пересылка — в следующей волне')
+  }
+
+  const onReactToggle = async (m, emoji, mine) => {
+    try {
+      await toggleReaction(m.id, myId, emoji, mine)
+      const msgs = await getMessages(convId)
+      setMessages(decorate(msgs))
+    } catch (e) { console.error(e) }
+  }
+
+  const online = meta.type === 'dm' && isOnline(meta.partner?.last_seen)
+  const headerStatus = typingName
+    ? 'печатает…'
+    : meta.type === 'group'
+      ? `${meta.memberCount} участник(ов)`
+      : online ? 'в сети' : lastSeenText(meta.partner?.last_seen)
+
+  let lastDay = null
 
   return (
     <div className="chat-screen">
       <header className="conv-header">
-        <button className="conv-back" onClick={onBack} aria-label="Назад">
-          <IconBack size={26} />
-        </button>
-        <Avatar color={partner.avatar_color} initials={initialsOf(partner.display_name)} size={40} />
+        <button className="conv-back" onClick={onBack} aria-label="Назад"><IconBack size={26} /></button>
+        <Avatar color={meta.avatarColor} avatarUrl={meta.avatarUrl} initials={initialsOf(meta.title)} size={40} />
         <div className="conv-title">
-          <div className="conv-name">{partner.display_name}</div>
-          <div className="conv-status">{status}</div>
+          <div className="conv-name">{meta.title}</div>
+          <div className={`conv-status ${typingName || online ? 'accent' : ''}`}>{headerStatus}</div>
         </div>
         <div className="conv-actions">
           <button aria-label="Звонок"><IconPhone size={22} /></button>
@@ -103,65 +276,101 @@ export default function ChatScreen({ partner, onBack }) {
         </div>
       </header>
 
+      {pinned && !pinned.deleted && (
+        <div className="pinned">
+          <div className="pinned-bar" />
+          <div className="pinned-text">
+            <div className="pinned-title">Закреплённое сообщение</div>
+            <div className="pinned-body row-ellipsis">{previewText(pinned)}</div>
+          </div>
+          <button onClick={() => { setPinned(null); pinMessage(convId, null).catch(() => {}) }} aria-label="Открепить">
+            <IconClose size={18} />
+          </button>
+        </div>
+      )}
+
       <div className="messages" ref={scrollRef}>
         {loading ? (
           <div className="conv-empty">Загрузка…</div>
         ) : messages.length === 0 ? (
-          <div className="conv-empty">
-            Нет сообщений.<br />Напишите первым 👋
-          </div>
+          <div className="conv-empty">Нет сообщений.<br />Напишите первым 👋</div>
         ) : (
           messages.map((m) => {
-            const out = m.sender_id === myId
+            const showDay = dayKey(m.created_at) !== lastDay
+            lastDay = dayKey(m.created_at)
+            const sender = meta.members?.find((p) => p?.id === m.sender_id)
             return (
-              <div key={m.id} className={`msg ${out ? 'out' : 'in'}`}>
-                <div className="bubble">
-                  <span className="bubble-text">{m.content}</span>
-                  <span className="bubble-meta">
-                    <span className="bubble-time">{timeOf(m.created_at)}</span>
-                    {out && (
-                      <span className="bubble-check">
-                        {m.pending ? (
-                          <IconCheck size={14} style={{ opacity: 0.5 }} />
-                        ) : m.read ? (
-                          <IconDoubleCheck size={16} />
-                        ) : (
-                          <IconCheck size={14} />
-                        )}
-                      </span>
-                    )}
-                  </span>
-                </div>
+              <div key={m.id}>
+                {showDay && <div className="day-sep"><span>{dateLabel(m.created_at)}</span></div>}
+                <MessageBubble
+                  message={m}
+                  out={m.sender_id === myId}
+                  myId={myId}
+                  senderName={sender?.display_name}
+                  showSender={meta.type === 'group'}
+                  onOpenImage={setViewImage}
+                  onContext={(msg) => setMenuFor(msg)}
+                  onReactToggle={onReactToggle}
+                />
               </div>
             )
           })
         )}
       </div>
 
-      <form className="composer" onSubmit={handleSend}>
-        <button type="button" className="comp-icon" aria-label="Эмодзи"><IconSmile size={26} /></button>
+      {(reply || editing) && (
+        <div className="composer-context">
+          <span className="cc-icon">{editing ? <IconPencil size={18} /> : <IconReply size={18} />}</span>
+          <div className="cc-body">
+            <div className="cc-title">{editing ? 'Редактирование' : `Ответ ${reply.sender_id === myId ? 'себе' : ''}`}</div>
+            <div className="cc-text row-ellipsis">{previewText(editing || reply)}</div>
+          </div>
+          <button onClick={() => { setReply(null); setEditing(null); if (editing) setText('') }} aria-label="Отмена">
+            <IconClose size={18} />
+          </button>
+        </div>
+      )}
+
+      <form className="composer" onSubmit={handleSubmit}>
+        <button type="button" className="comp-icon" onClick={() => imageRef.current?.click()} aria-label="Фото"><IconImage size={24} /></button>
         <input
           className="comp-input"
-          placeholder="Сообщение"
+          placeholder={recording ? 'Идёт запись…' : 'Сообщение'}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => { setText(e.target.value); broadcastTyping() }}
+          disabled={recording}
         />
-        <button type="button" className="comp-icon" aria-label="Вложение"><IconPaperclip size={24} /></button>
-        <button type="submit" className="comp-camera" aria-label={text.trim() ? 'Отправить' : 'Камера'}>
-          {text.trim() ? <IconMic size={22} style={{ display: 'none' }} /> : <IconCamera size={22} />}
-          {text.trim() && <SendArrow />}
-        </button>
+        <button type="button" className="comp-icon" onClick={() => fileRef.current?.click()} aria-label="Файл"><IconPaperclip size={24} /></button>
+        {text.trim() ? (
+          <button type="submit" className="comp-camera" aria-label="Отправить"><IconSend size={22} /></button>
+        ) : (
+          <button type="button" className={`comp-camera ${recording ? 'recording' : ''}`} onClick={toggleRecord} aria-label="Голосовое">
+            <IconMic size={22} />
+          </button>
+        )}
+        <input ref={imageRef} type="file" accept="image/*" hidden onChange={(e) => handleFile(e, 'image')} />
+        <input ref={fileRef} type="file" hidden onChange={(e) => handleFile(e, 'file')} />
       </form>
+
+      {menuFor && (
+        <MessageMenu
+          message={menuFor}
+          isMine={menuFor.sender_id === myId}
+          onClose={() => setMenuFor(null)}
+          onAction={onAction}
+          onReact={(m, e) => onReactToggle(m, e, (m.reactions || []).some((r) => r.user_id === myId && r.emoji === e))}
+        />
+      )}
+      {viewImage && <ImageViewer url={viewImage} onClose={() => setViewImage(null)} />}
     </div>
   )
 }
 
-function SendArrow() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-      <line x1="22" y1="2" x2="11" y2="13" />
-      <polygon points="22 2 15 22 11 13 2 9 22 2" />
-    </svg>
-  )
+function previewText(m) {
+  if (!m) return ''
+  if (m.deleted) return 'Сообщение удалено'
+  if (m.type === 'image') return '📷 Фото'
+  if (m.type === 'file') return `📎 ${m.attachment_meta?.name || 'Файл'}`
+  if (m.type === 'voice') return '🎤 Голосовое сообщение'
+  return m.content || ''
 }

@@ -1,0 +1,51 @@
+.ng-screen { display: flex; flex-direction: column; }
+
+.ng-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--divider);
+}
+.ng-header > button { color: var(--text); display: flex; }
+.ng-title { flex: 1; font-size: 18px; font-weight: 600; }
+.ng-count { font-size: 14px; color: var(--text-muted); }
+
+.ng-name {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+}
+.ng-name-input {
+  flex: 1;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--divider);
+  outline: none;
+  color: var(--text);
+  font-size: 17px;
+  padding: 8px 2px;
+}
+.ng-name-input:focus { border-color: var(--accent); }
+.ng-name-input::placeholder { color: var(--text-muted); }
+
+.ng-avatar-wrap { position: relative; }
+.ng-tick {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #1a1206;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--bg);
+}
+
+.ng-fab.busy { opacity: 0.6; }

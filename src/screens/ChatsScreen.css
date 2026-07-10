@@ -1,3 +1,21 @@
+.chats-search { gap: 10px; }
+.chats-search-input {
+  flex: 1;
+  background: none;
+  border: none;
+  outline: none;
+  color: var(--text);
+  font-size: 16px;
+}
+.chats-search-input::placeholder { color: var(--text-muted); }
+
+.search-section {
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 10px 16px 6px;
+}
+
 .header-sticker {
   font-size: 12px;
   font-weight: 600;

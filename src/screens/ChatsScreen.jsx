@@ -1,11 +1,20 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import Avatar from '../components/Avatar.jsx'
-import SearchBar from '../components/SearchBar.jsx'
-import { IconDots, IconEdit, IconDoubleCheck, IconCheck } from '../components/Icons.jsx'
+import { IconSearch, IconDots, IconEdit, IconDoubleCheck, IconCheck } from '../components/Icons.jsx'
 import { folders, initialsOf, timeOf } from '../data/mock.js'
-import { getConversations, subscribeIncoming } from '../lib/api.js'
+import { getConversations, subscribeMyMessages, searchMessages } from '../lib/api.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import './ChatsScreen.css'
+
+function previewText(m, myId) {
+  if (!m) return ''
+  const prefix = m.sender_id === myId ? 'Вы: ' : ''
+  if (m.deleted) return prefix + 'Сообщение удалено'
+  if (m.type === 'image') return prefix + '📷 Фото'
+  if (m.type === 'file') return prefix + '📎 Файл'
+  if (m.type === 'voice') return prefix + '🎤 Голосовое'
+  return prefix + (m.content || '')
+}
 
 export default function ChatsScreen({ onOpenChat }) {
   const { session } = useAuth()
@@ -13,24 +22,37 @@ export default function ChatsScreen({ onOpenChat }) {
   const [folder, setFolder] = useState(0)
   const [convos, setConvos] = useState([])
   const [loading, setLoading] = useState(true)
+  const [query, setQuery] = useState('')
+  const [msgResults, setMsgResults] = useState([])
 
   const load = useCallback(async () => {
     if (!myId) return
-    try {
-      setConvos(await getConversations(myId))
-    } catch (e) {
-      console.error(e)
-    } finally {
-      setLoading(false)
-    }
+    try { setConvos(await getConversations(myId)) }
+    catch (e) { console.error(e) }
+    finally { setLoading(false) }
   }, [myId])
 
   useEffect(() => {
     load()
     if (!myId) return
-    const unsub = subscribeIncoming(myId, () => load())
+    const unsub = subscribeMyMessages(() => load())
     return unsub
   }, [myId, load])
+
+  // Поиск: фильтр бесед + поиск по сообщениям (debounce)
+  useEffect(() => {
+    if (!query.trim()) { setMsgResults([]); return }
+    const t = setTimeout(async () => {
+      try { setMsgResults(await searchMessages(myId, query)) } catch (e) { console.error(e) }
+    }, 300)
+    return () => clearTimeout(t)
+  }, [query, myId])
+
+  const filtered = useMemo(() => {
+    if (!query.trim()) return convos
+    const q = query.toLowerCase()
+    return convos.filter((c) => c.title.toLowerCase().includes(q))
+  }, [convos, query])
 
   return (
     <>
@@ -42,75 +64,83 @@ export default function ChatsScreen({ onOpenChat }) {
           </div>
         </div>
 
-        <SearchBar placeholder="Поиск чатов" />
-
-        <div className="folders">
-          {folders.map((f, i) => (
-            <button
-              key={f}
-              className={`folder ${folder === i ? 'active' : ''}`}
-              onClick={() => setFolder(i)}
-            >
-              {f}
-              {i === 0 && convos.length > 0 && (
-                <span className="folder-count">{convos.length}</span>
-              )}
-            </button>
-          ))}
+        <div className="searchbar chats-search">
+          <IconSearch size={20} />
+          <input className="chats-search-input" placeholder="Поиск чатов и сообщений"
+            value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
+
+        {!query && (
+          <div className="folders">
+            {folders.map((f, i) => (
+              <button key={f} className={`folder ${folder === i ? 'active' : ''}`} onClick={() => setFolder(i)}>
+                {f}
+                {i === 0 && convos.length > 0 && <span className="folder-count">{convos.length}</span>}
+              </button>
+            ))}
+          </div>
+        )}
 
         {loading ? (
           <div className="list-empty"><span className="le-sub">Загрузка…</span></div>
-        ) : convos.length === 0 ? (
+        ) : filtered.length === 0 && msgResults.length === 0 ? (
           <div className="list-empty">
-            <span className="le-title">Пока нет чатов</span>
-            <span className="le-sub">Откройте «Контакты» и напишите кому-нибудь</span>
+            <span className="le-title">{query ? 'Ничего не найдено' : 'Пока нет чатов'}</span>
+            {!query && <span className="le-sub">Откройте «Контакты» и напишите кому-нибудь</span>}
           </div>
         ) : (
           <div className="chat-list screen-pad-bottom">
-            {convos.map((c) => {
-              const outgoing = c.last.sender_id === myId
+            {filtered.map((c) => {
+              const outgoing = c.last?.sender_id === myId
               return (
-                <button
-                  key={c.partnerId}
-                  className="chat-row"
-                  onClick={() => onOpenChat(c.profile)}
-                >
-                  <Avatar
-                    color={c.profile.avatar_color}
-                    initials={initialsOf(c.profile.display_name)}
-                  />
+                <button key={c.id} className="chat-row" onClick={() => onOpenChat(c)}>
+                  <Avatar color={c.avatarColor} avatarUrl={c.avatarUrl} initials={initialsOf(c.title)} />
                   <div className="chat-body">
                     <div className="chat-top">
-                      <span className="chat-name row-ellipsis">
-                        {c.profile.display_name}
-                      </span>
+                      <span className="chat-name row-ellipsis">{c.title}</span>
                       <span className="chat-meta">
-                        {outgoing && (
-                          <span className="chat-check">
-                            {c.last.read ? <IconDoubleCheck size={17} /> : <IconCheck size={15} />}
-                          </span>
+                        {outgoing && !c.last?.deleted && (
+                          <span className="chat-check"><IconDoubleCheck size={17} /></span>
                         )}
-                        <span className="chat-time">{timeOf(c.last.created_at)}</span>
+                        <span className="chat-time">{c.last ? timeOf(c.last.created_at) : ''}</span>
                       </span>
                     </div>
                     <div className="chat-bottom">
-                      <span className="chat-last row-ellipsis">
-                        {outgoing ? 'Вы: ' : ''}{c.last.content}
-                      </span>
+                      <span className="chat-last row-ellipsis">{previewText(c.last, myId)}</span>
                       {c.unread > 0 && <span className="chat-badge">{c.unread}</span>}
                     </div>
                   </div>
                 </button>
               )
             })}
+
+            {query && msgResults.length > 0 && (
+              <>
+                <div className="search-section">Сообщения</div>
+                {msgResults.map((m) => {
+                  const conv = convos.find((c) => c.id === m.conversation_id)
+                  return (
+                    <button key={m.id} className="chat-row" onClick={() => conv && onOpenChat(conv)}>
+                      <Avatar color={conv?.avatarColor} avatarUrl={conv?.avatarUrl} initials={initialsOf(conv?.title || '?')} />
+                      <div className="chat-body">
+                        <div className="chat-top">
+                          <span className="chat-name row-ellipsis">{conv?.title || 'Чат'}</span>
+                          <span className="chat-time">{timeOf(m.created_at)}</span>
+                        </div>
+                        <div className="chat-bottom">
+                          <span className="chat-last row-ellipsis">{m.content}</span>
+                        </div>
+                      </div>
+                    </button>
+                  )
+                })}
+              </>
+            )}
           </div>
         )}
       </div>
 
-      <button className="fab" aria-label="Новый чат">
-        <IconEdit size={26} />
-      </button>
+      <button className="fab" aria-label="Новый чат"><IconEdit size={26} /></button>
     </>
   )
 }

@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react'
 import { supabase, loginToEmail } from '../lib/supabase.js'
+import { startPresenceHeartbeat } from '../lib/api.js'
 
 const AuthContext = createContext(null)
 
@@ -37,6 +38,13 @@ export function AuthProvider({ children }) {
     })
     return () => sub.subscription.unsubscribe()
   }, [loadProfile])
+
+  // Presence: обновляем last_seen, пока есть сессия
+  useEffect(() => {
+    const uid = session?.user?.id
+    if (!uid) return
+    return startPresenceHeartbeat(uid)
+  }, [session?.user?.id])
 
   const signIn = useCallback(async (login, password) => {
     const { error } = await supabase.auth.signInWithPassword({

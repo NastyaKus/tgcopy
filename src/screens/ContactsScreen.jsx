@@ -1,33 +1,42 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import Avatar from '../components/Avatar.jsx'
-import SearchBar from '../components/SearchBar.jsx'
-import { IconSort, IconPlus, IconInvite, IconPhone } from '../components/Icons.jsx'
+import { IconSearch, IconSort, IconPlus, IconUsers, IconPhone } from '../components/Icons.jsx'
 import { initialsOf, lastSeenText } from '../data/mock.js'
-import { getProfiles } from '../lib/api.js'
+import { getProfiles, getOrCreateDm } from '../lib/api.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import './ContactsScreen.css'
 
-const actions = [
-  { id: 'invite', label: 'Пригласить друзей', color: 'var(--av-blue)', Icon: IconInvite },
-  { id: 'calls', label: 'Недавние звонки', color: 'var(--av-green)', Icon: IconPhone },
-]
+const isOnline = (iso) => iso && Date.now() - new Date(iso).getTime() < 90 * 1000
 
-// «в сети», если заходил в последние 2 минуты
-const isOnline = (iso) => iso && Date.now() - new Date(iso).getTime() < 2 * 60 * 1000
-
-export default function ContactsScreen({ onOpenChat }) {
+export default function ContactsScreen({ onOpenChat, onNewGroup }) {
   const { session } = useAuth()
   const myId = session?.user?.id
   const [people, setPeople] = useState([])
   const [loading, setLoading] = useState(true)
+  const [query, setQuery] = useState('')
+  const [opening, setOpening] = useState(false)
 
   useEffect(() => {
     if (!myId) return
-    getProfiles(myId)
-      .then(setPeople)
-      .catch(console.error)
-      .finally(() => setLoading(false))
+    getProfiles(myId).then(setPeople).catch(console.error).finally(() => setLoading(false))
   }, [myId])
+
+  const filtered = useMemo(() => {
+    const q = query.toLowerCase().trim()
+    if (!q) return people
+    return people.filter((p) =>
+      p.display_name.toLowerCase().includes(q) || p.username.toLowerCase().includes(q))
+  }, [people, query])
+
+  const openDm = async (contact) => {
+    if (opening) return
+    setOpening(true)
+    try {
+      const convId = await getOrCreateDm(contact.id)
+      onOpenChat({ id: convId, type: 'dm', title: contact.display_name, avatarColor: contact.avatar_color, avatarUrl: contact.avatar_url, partner: contact })
+    } catch (e) { console.error(e); alert('Не удалось открыть чат') }
+    finally { setOpening(false) }
+  }
 
   return (
     <>
@@ -39,34 +48,38 @@ export default function ContactsScreen({ onOpenChat }) {
           </div>
         </div>
 
-        <SearchBar placeholder="Поиск контактов" />
+        <div className="searchbar chats-search">
+          <IconSearch size={20} />
+          <input className="chats-search-input" placeholder="Поиск контактов"
+            value={query} onChange={(e) => setQuery(e.target.value)} />
+        </div>
 
         <div className="contacts-card">
-          {actions.map((a) => (
-            <button key={a.id} className="contact-action">
-              <span className="ca-icon" style={{ background: a.color }}>
-                <a.Icon size={22} />
-              </span>
-              <span className="ca-label">{a.label}</span>
-            </button>
-          ))}
+          <button className="contact-action" onClick={onNewGroup}>
+            <span className="ca-icon" style={{ background: 'var(--av-blue)' }}><IconUsers size={22} /></span>
+            <span className="ca-label">Новая группа</span>
+          </button>
+          <button className="contact-action">
+            <span className="ca-icon" style={{ background: 'var(--av-green)' }}><IconPhone size={22} /></span>
+            <span className="ca-label">Недавние звонки</span>
+          </button>
         </div>
 
         <div className="contacts-section screen-pad-bottom">
-          <div className="section-title">Сортировка по имени</div>
+          <div className="section-title">Все контакты</div>
           {loading ? (
             <div className="list-empty"><span className="le-sub">Загрузка…</span></div>
-          ) : people.length === 0 ? (
+          ) : filtered.length === 0 ? (
             <div className="list-empty">
-              <span className="le-title">Пока никого нет</span>
-              <span className="le-sub">Зарегистрируйте второй аккаунт, чтобы начать переписку</span>
+              <span className="le-title">{query ? 'Не найдено' : 'Пока никого нет'}</span>
+              {!query && <span className="le-sub">Зарегистрируйте второй аккаунт, чтобы начать переписку</span>}
             </div>
           ) : (
-            people.map((c) => {
+            filtered.map((c) => {
               const online = isOnline(c.last_seen)
               return (
-                <button key={c.id} className="contact-row" onClick={() => onOpenChat(c)}>
-                  <Avatar color={c.avatar_color} initials={initialsOf(c.display_name)} size={48} />
+                <button key={c.id} className="contact-row" onClick={() => openDm(c)}>
+                  <Avatar color={c.avatar_color} avatarUrl={c.avatar_url} initials={initialsOf(c.display_name)} size={48} />
                   <div className="contact-body">
                     <div className="contact-name">{c.display_name}</div>
                     <div className={`contact-status ${online ? 'online' : ''}`}>
@@ -80,9 +93,7 @@ export default function ContactsScreen({ onOpenChat }) {
         </div>
       </div>
 
-      <button className="fab" aria-label="Добавить контакт">
-        <IconPlus size={28} />
-      </button>
+      <button className="fab" aria-label="Новая группа" onClick={onNewGroup}><IconPlus size={28} /></button>
     </>
   )
 }
